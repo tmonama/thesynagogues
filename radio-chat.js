@@ -43,6 +43,7 @@
     '.rdc-note.is-err{color:#ff8a8e}',
     '.rdc-who{font-size:13px;color:rgba(255,255,255,.55);width:100%}',
     '.rdc-who button{background:none;border:0;color:var(--gold-light,#e8b84b);cursor:pointer;font:inherit;padding:0;text-decoration:underline}',
+    '.rdc-ts{width:100%}.rdc-ts:empty{display:none}',
     '@media (max-width:560px){.rdc-list{height:300px;padding:12px 16px}.rdc-head,.rdc-form{padding-left:16px;padding-right:16px}.rdc-name{flex:1 1 100%!important}}'
   ].join('')
   var style = document.createElement('style'); style.textContent = css; document.head.appendChild(style)
@@ -58,6 +59,7 @@
         '<input class="rdc-name" id="rdcName" maxlength="30" placeholder="Your name" aria-label="Your name" />' +
         '<input id="rdcText" maxlength="300" placeholder="Type a message…" aria-label="Message" />' +
         '<button class="rdc-btn" id="rdcSend" type="submit">Send</button>' +
+        '<div class="rdc-ts" id="rdcTs"></div>' +
         '<p class="rdc-who" id="rdcWho" hidden></p>' +
         '<p class="rdc-note" id="rdcNote" role="status"></p>' +
       '</form>' +
@@ -75,6 +77,57 @@
   var myName = store.get('rdcName') || ''
   var mine = {}           // ids of messages sent from this page
   var ws = null, tries = 0, closesAt = null, tick = null, pingTimer = null
+  // Human check (Cloudflare Turnstile). The radio server says whether it's switched on.
+  var siteKey = null, verified = true, tsWidget = null, tsLoading = null, isOpen = false
+
+  function loadTurnstile() {
+    if (window.turnstile) return Promise.resolve()
+    if (tsLoading) return tsLoading
+    tsLoading = new Promise(function (resolve, reject) {
+      window.rdcTurnstileReady = resolve
+      var sc = document.createElement('script')
+      sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=rdcTurnstileReady'
+      sc.async = true; sc.onerror = reject
+      document.head.appendChild(sc)
+    })
+    return tsLoading
+  }
+
+  function updateSend() {
+    sendBtn.disabled = !verified
+    if (!verified && isOpen) say('Checking you\u2019re human\u2026')
+  }
+
+  function beginCheck() {
+    if (verified || !siteKey || !isOpen) return
+    updateSend()
+    loadTurnstile().then(function () {
+      if (verified) return
+      if (tsWidget !== null) { try { window.turnstile.reset(tsWidget) } catch (e) {} return }
+      tsWidget = window.turnstile.render('#rdcTs', {
+        sitekey: siteKey, theme: 'dark', appearance: 'interaction-only', action: 'radio-chat',
+        callback: function (token) { if (ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'verify', token: token, device: device })) },
+        'error-callback': function () { say('The human check could not load. Please refresh the page.', true) },
+        'expired-callback': function () { if (!verified) beginCheck() }
+      })
+    }).catch(function () { say('The human check could not load. Please refresh the page.', true) })
+  }
+
+  function checkIn() {
+    // Use a pass from an earlier check on this device if we have one, otherwise run Turnstile.
+    if (!siteKey) { verified = true; updateSend(); say(''); return }
+    verified = false; updateSend()
+    var pass = store.get('rdcPass')
+    if (pass && ws && ws.readyState === 1) ws.send(JSON.stringify({ type: 'pass', pass: pass, device: device }))
+    else beginCheck()
+  }
+
+  function onVerified(pass) {
+    verified = true
+    if (pass) store.set('rdcPass', pass)
+    if (tsWidget !== null && window.turnstile) { try { window.turnstile.remove(tsWidget) } catch (e) {} tsWidget = null }
+    updateSend(); say('')
+  }
 
   function showName() {
     if (myName) {
@@ -115,9 +168,12 @@
     if (!list.querySelector('.rdc-msg')) empty.style.display = ''
   }
 
-  function setOpen(isOpen) {
-    mount.classList.toggle('is-open', isOpen)
-    if (!isOpen) { list.querySelectorAll('.rdc-msg').forEach(function (e) { e.remove() }); empty.style.display = '' }
+  function setOpen(open) {
+    var was = isOpen
+    isOpen = open
+    mount.classList.toggle('is-open', open)
+    if (open && !was && !verified) checkIn()
+    if (!open) { list.querySelectorAll('.rdc-msg').forEach(function (e) { e.remove() }); empty.style.display = '' }
   }
 
   function setClosing(at) {
@@ -144,6 +200,11 @@
     }
     ws.onmessage = function (ev) {
       var m; try { m = JSON.parse(ev.data) } catch (e) { return }
+      if (m.type === 'hello') {
+        siteKey = m.turnstile || null
+        verified = !siteKey
+        isOpen = false
+      }
       if (m.type === 'hello' || m.type === 'opened') {
         setOpen(m.open !== false)
         if (m.open === false) return
@@ -160,11 +221,19 @@
         add(m.msg)
       } else if (m.type === 'deleted') {
         remove(m.id)
+      } else if (m.type === 'verified') {
+        onVerified(m.pass)
+      } else if (m.type === 'verify-needed') {
+        store.set('rdcPass', '')
+        verified = false; beginCheck()
+      } else if (m.type === 'verify-failed') {
+        say('That check didn\u2019t work — please try again.', true)
+        beginCheck()
       } else if (m.type === 'sent') {
         sendBtn.disabled = false; say('')
         if (m.id) { mine[m.id] = true; var el = document.getElementById('rdc-' + m.id); if (el) el.classList.add('is-mine') }
       } else if (m.type === 'error') {
-        sendBtn.disabled = false; say(m.message, true)
+        sendBtn.disabled = !verified; say(m.message, true)
       }
     }
     ws.onclose = function () {
@@ -183,10 +252,11 @@
     var text = textEl.value.trim()
     if (!text) return
     if (!ws || ws.readyState !== 1) { say('Reconnecting… please try again in a moment.', true); return }
+    if (!verified) { beginCheck(); return }
     ws.send(JSON.stringify({ type: 'send', name: myName, text: text, device: device }))
     textEl.value = ''
     sendBtn.disabled = true
-    setTimeout(function () { sendBtn.disabled = false }, 2500)
+    setTimeout(function () { sendBtn.disabled = !verified }, 2500)
   })
 
   connect()
