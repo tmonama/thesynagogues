@@ -1,6 +1,7 @@
 // Inject shared nav + footer into every page
 
 function getNav() {
+  const chev = '<svg class="nav__chev" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   return `
 <nav class="nav" id="nav">
   <div class="nav__inner">
@@ -11,11 +12,19 @@ function getNav() {
       <li><a href="about.html">About</a></li>
       <li><a href="services.html">Services</a></li>
       <li><a href="events.html">Events</a></li>
-      <li><a href="podcast.html">Podcast</a></li>
-      <li><a href="radio.html">Radio</a></li>
+      <li><a href="new-believer.html" class="nav__hl">New Believers</a></li>
+      <li><a href="water-baptism.html" class="nav__hl">Baptism</a></li>
+      <li class="nav__dd">
+        <button type="button" class="nav__dd-btn" aria-expanded="false" aria-haspopup="true">Media ${chev}</button>
+        <div class="nav__dd-panel" role="menu">
+          <a href="podcast.html" role="menuitem"><strong>Podcast</strong><span>Sermons &amp; teachings on demand</span></a>
+          <a href="radio.html" role="menuitem"><strong>Radio</strong><span>Synagogues Radio, live 24/7</span></a>
+          <a href="wallpapers.html" role="menuitem"><strong>Wallpapers</strong><span>Scripture for your phone &amp; desktop</span></a>
+        </div>
+      </li>
       <li><a href="contact.html">Contact</a></li>
       <li><a href="give.html" class="nav__give">Give</a></li>
-      <li><a href="https://apostleglenmonama.com" target="_blank" rel="noopener" class="nav__apostle">Apostle's Website ↗</a></li>
+      <li><a href="https://apostleglenmonama.com" target="_blank" rel="noopener" class="nav__apostle" title="Apostle Glen Monama's website">Apostle<span class="nav__apostle-long">'s Website</span> ↗</a></li>
     </ul>
     <div class="nav__cta">
       <a href="https://member.thesynagogues.com" target="_blank">Member Portal</a>
@@ -26,11 +35,18 @@ function getNav() {
   </div>
 </nav>
 <div class="nav__mobile" id="mobileNav">
+  <div class="nav__mobile-feature">
+    <a href="new-believer.html"><strong>New Believers</strong><span>Start your walk with Jesus</span></a>
+    <a href="water-baptism.html"><strong>Water Baptism</strong><span>Register to be baptised</span></a>
+  </div>
   <a href="about.html">About</a>
   <a href="services.html">Services</a>
   <a href="events.html">Events</a>
+  <p class="nav__mobile-label">Media</p>
   <a href="podcast.html">Podcast</a>
   <a href="radio.html">Radio</a>
+  <a href="wallpapers.html">Wallpapers</a>
+  <p class="nav__mobile-label">Connect</p>
   <a href="contact.html">Contact</a>
   <a href="give.html" class="nav__give">Give</a>
   <a href="https://apostleglenmonama.com" target="_blank" rel="noopener" class="nav__apostle">Apostle's Website ↗</a>

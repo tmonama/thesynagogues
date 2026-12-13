@@ -35,6 +35,14 @@
     .nb-item__meta { font-size:12px; color:var(--text-muted); margin-bottom:12px; }
     .nb-item__actions { display:flex; gap:8px; flex-wrap:wrap; }
     .nb-item__actions .btn { padding:9px 16px; font-size:11px; }
+    .nb-lang { display:flex; align-items:center; gap:8px; margin-bottom:12px; font-size:12px; color:var(--text-muted); }
+    .nb-lang select {
+      padding:6px 30px 6px 10px; border:1.5px solid var(--border); border-radius:var(--r-md); font:inherit; font-size:13px;
+      color:var(--text); background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%237a7860' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 9px center;
+      appearance:none; cursor:pointer;
+    }
+    .nb-lang select:focus { outline:none; border-color:var(--green); }
+    .nb-lang__count { font-size:11px; color:var(--green); font-weight:600; letter-spacing:.04em; }
     .nb-empty { margin-top:36px; padding:40px; text-align:center; border:1.5px dashed var(--border); border-radius:var(--r-lg); color:var(--text-muted); }
     .nb-skel { height:120px; border-radius:var(--r-lg); background:linear-gradient(90deg,#eeece4 0%,#f6f5f0 50%,#eeece4 100%); background-size:200% 100%; animation:nb-sh 1.4s infinite; }
     @keyframes nb-sh { to { background-position:-200% 0; } }
@@ -71,6 +79,7 @@
 <div id="nav-placeholder"></div>
 
 <div class="page-hero">
+  <div class="page-hero__photo" style="background-image:url('assets/pages/new-believer-hero.jpg');background-position:center 60%"></div>
   <div class="page-hero__pattern"></div>
   <div class="page-hero__content">
     <p class="page-hero__eyebrow">Welcome to the Family</p>
@@ -249,23 +258,64 @@ async function loadMaterial() {
       list.outerHTML = '<div class="nb-empty" id="nbList">New believers material is being prepared — please check back soon, or <a href="#bible" style="color:var(--green);text-decoration:underline">contact us</a> and we\'ll send it to you.</div>';
       return;
     }
-    list.innerHTML = materials.map(m => {
+    list.innerHTML = materials.map((m, i) => {
       const t = typeOf(m);
-      const open = `${CONFIG.API}/api/new-believer/materials/${encodeURIComponent(m.id)}/open`;
+      const langs = m.languages || [];
       const meta = m.kind === 'file' ? [t.label, size(m.size)].filter(Boolean).join(' · ') : '';
-      return `<div class="nb-item">
+      const picker = langs.length > 1 ? `
+          <label class="nb-lang">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+            Language
+            <select data-i="${i}" aria-label="Language for ${SiteForms.esc(m.title)}">
+              ${langs.map((l, j) => `<option value="${j}">${SiteForms.esc(l.language)}</option>`).join('')}
+            </select>
+            <span class="nb-lang__count">${langs.length} languages</span>
+          </label>` : '';
+      return `<div class="nb-item" data-i="${i}">
         <div class="nb-item__icon">${t.label}</div>
         <div class="nb-item__body">
           <div class="nb-item__title">${SiteForms.esc(m.title)}</div>
           ${m.description ? `<div class="nb-item__desc">${SiteForms.esc(m.description)}</div>` : ''}
           ${meta ? `<div class="nb-item__meta">${meta}</div>` : ''}
+          ${picker}
           <div class="nb-item__actions">
-            <a class="btn btn--primary" href="${open}" target="_blank" rel="noopener">${t.action}</a>
-            ${m.kind === 'file' ? `<a class="btn btn--outline-dark" href="${open}?download=1">Download</a>` : ''}
+            <a class="btn btn--primary" data-open target="_blank" rel="noopener">${t.action}</a>
+            ${m.kind === 'file' ? `<a class="btn btn--outline-dark" data-dl>Download</a>` : ''}
           </div>
         </div>
       </div>`;
     }).join('');
+
+    // Point an item's buttons at the chosen language version
+    const setLang = (i, j) => {
+      const m = materials[i], el = list.querySelector(`.nb-item[data-i="${i}"]`);
+      const l = (m.languages || [])[j];
+      const base = `${CONFIG.API}/api/new-believer/materials/${encodeURIComponent(m.id)}/open`;
+      const q = l && l.id ? `file=${encodeURIComponent(l.id)}` : '';
+      el.querySelector('[data-open]').href = base + (q ? `?${q}` : '');
+      const dl = el.querySelector('[data-dl]');
+      if (dl) dl.href = base + '?' + [q, 'download=1'].filter(Boolean).join('&');
+      if (l) {
+        const metaEl = el.querySelector('.nb-item__meta');
+        if (metaEl) metaEl.textContent = [typeOf({ ...m, mime: l.mime }).label, size(l.size)].filter(Boolean).join(' · ');
+      }
+      const sel = el.querySelector('select'); if (sel) sel.value = String(j);
+    };
+    // Remember the visitor's language and use it wherever that language exists
+    let pref = null;
+    try { pref = localStorage.getItem('tsj_nb_lang'); } catch {}
+    materials.forEach((m, i) => {
+      const j = pref ? (m.languages || []).findIndex(l => l.language === pref) : -1;
+      setLang(i, j > 0 ? j : 0);
+    });
+    list.querySelectorAll('select[data-i]').forEach(sel => sel.addEventListener('change', () => {
+      const lang = materials[+sel.dataset.i].languages[+sel.value].language;
+      try { localStorage.setItem('tsj_nb_lang', lang); } catch {}
+      materials.forEach((m, i) => {
+        const j = (m.languages || []).findIndex(l => l.language === lang);
+        if (j >= 0) setLang(i, j);
+      });
+    }));
   } catch {
     list.outerHTML = '<div class="nb-empty" id="nbList">We couldn\'t load the material right now. Please refresh the page in a moment.</div>';
   }

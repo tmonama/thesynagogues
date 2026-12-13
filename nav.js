@@ -34,13 +34,31 @@ mobileNav?.querySelectorAll('a').forEach(a => {
   });
 });
 
-// ─── Active nav link ──────────────────────────────────────────────────────
-const currentPage = window.location.pathname.split('/').pop() || 'index.html';
+// ─── Active nav link (works with Cloudflare "pretty" URLs: /radio and /radio.html) ──
+const norm = p => (p || '').split(/[?#]/)[0].split('/').pop().replace(/\.html$/, '') || 'index';
+const currentPage = norm(window.location.pathname);
 document.querySelectorAll('.nav__links a, .nav__mobile a').forEach(a => {
-  const href = a.getAttribute('href');
-  if (href === currentPage || (currentPage === '' && href === 'index.html')) {
+  const href = a.getAttribute('href') || '';
+  if (/^https?:/.test(href)) return;
+  if (norm(href) === currentPage) {
     a.classList.add('active');
+    a.closest('.nav__dd')?.querySelector('.nav__dd-btn')?.classList.add('active');
   }
+});
+
+// ─── Desktop dropdowns: hover on mouse, tap/click/keyboard everywhere ──────
+document.querySelectorAll('.nav__dd').forEach(dd => {
+  const btn = dd.querySelector('.nav__dd-btn');
+  let t;
+  const set = open => { dd.classList.toggle('open', open); btn.setAttribute('aria-expanded', String(open)); };
+  dd.addEventListener('pointerenter', e => { if (e.pointerType !== 'touch') { clearTimeout(t); set(true); } });
+  dd.addEventListener('pointerleave', () => { t = setTimeout(() => set(false), 160); });
+  btn.addEventListener('click', e => { e.stopPropagation(); set(!dd.classList.contains('open')); });
+  dd.addEventListener('focusout', e => { if (!dd.contains(e.relatedTarget)) set(false); });
+  dd.addEventListener('keydown', e => { if (e.key === 'Escape') { set(false); btn.focus(); } });
+});
+document.addEventListener('click', e => {
+  document.querySelectorAll('.nav__dd.open').forEach(dd => { if (!dd.contains(e.target)) dd.classList.remove('open'); });
 });
 
 // ─── Scroll reveal ────────────────────────────────────────────────────────
