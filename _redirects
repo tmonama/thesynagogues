@@ -3,3 +3,10 @@
 # Send the other addresses there.
 /prophetic-service      /prophetic-conference   301
 /prophetic-week         /prophetic-conference   301
+
+# New believers, baptism and wallpapers
+/new-believers          /new-believer           301
+/newbeliever            /new-believer           301
+/baptism                /water-baptism          301
+/baptisms               /water-baptism          301
+/wallpaper              /wallpapers             301

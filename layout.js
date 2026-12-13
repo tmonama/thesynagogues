@@ -69,6 +69,8 @@ function getFooter() {
           <li><a href="services.html#sunday">Sunday Service</a></li>
           <li><a href="services.html#seventh">7th Week Sunday</a></li>
           <li><a href="events.html">Events Calendar</a></li>
+          <li><a href="new-believer.html">New Believers</a></li>
+          <li><a href="water-baptism.html">Water Baptism</a></li>
         </ul>
       </div>
       <div>
@@ -79,6 +81,7 @@ function getFooter() {
           <li><a href="https://member.thesynagogues.com" target="_blank">Member Portal</a></li>
           <li><a href="https://apostleglenmonama.com" target="_blank">Apostle's Website ↗</a></li>
           <li><a href="podcast.html">Podcast</a></li>
+          <li><a href="wallpapers.html">Wallpapers</a></li>
         </ul>
         <div style="margin-top:20px">
           <p style="font-size:12px;color:rgba(255,255,255,0.3);margin-bottom:8px">HQ Address</p>
