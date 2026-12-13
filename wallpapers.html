@@ -16,7 +16,7 @@
     .wp-mine { display:none; }
     .wp-mine.show { display:inline-flex; }
 
-    .wp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:26px; }
+    .wp-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr)); gap:26px; }
     .wp-card { background:white; border:1px solid var(--border); border-radius:var(--r-lg); overflow:hidden; cursor:pointer; transition:transform .25s, box-shadow .25s; display:flex; flex-direction:column; text-align:left; font:inherit; color:inherit; padding:0; }
     .wp-card:hover, .wp-card:focus-visible { transform:translateY(-4px); box-shadow:0 16px 40px rgba(26,24,14,0.12); outline:none; }
     .wp-card__art { position:relative; aspect-ratio:4/5; background:#1d1b10; overflow:hidden; }
@@ -26,7 +26,7 @@
     .wp-card__count { position:absolute; left:14px; bottom:14px; color:white; font-size:12px; font-weight:500; letter-spacing:.06em; display:flex; align-items:center; gap:6px; }
     .wp-sale { position:absolute; top:14px; left:14px; background:var(--gold); color:#1a1300; font-size:10px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; padding:6px 10px; border-radius:2px; }
     .wp-card__body { padding:18px 20px 20px; display:flex; flex-direction:column; gap:6px; flex:1; }
-    .wp-card__name { font-family:var(--font-display); font-size:24px; font-weight:500; line-height:1.2; }
+    .wp-card__name { overflow-wrap:anywhere; font-family:var(--font-display); font-size:24px; font-weight:500; line-height:1.2; }
     .wp-card__desc { font-size:13px; color:var(--text-muted); line-height:1.55; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
     .wp-price { display:flex; align-items:baseline; gap:8px; margin-top:auto; padding-top:8px; }
     .wp-price__now { font-size:20px; font-weight:600; color:var(--green-dark); }
@@ -38,17 +38,23 @@
     @keyframes wp-sh { to { background-position:-200% 0; } }
 
     /* Pack modal */
-    .wp-detail { display:grid; grid-template-columns:1.15fr 1fr; }
-    .wp-gallery { background:#16140b; padding:26px; display:flex; flex-direction:column; gap:14px; border-radius:var(--r-xl) 0 0 var(--r-xl); }
+    .wp-detail { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,1fr); }
+    .wp-detail > * { min-width:0; }   /* long thumbnail strips must scroll, not widen the popup */
+    .wp-gallery { background:#16140b; padding:26px; display:flex; flex-direction:column; gap:14px; border-radius:var(--r-xl) 0 0 var(--r-xl); min-width:0; }
     .wp-gallery__main { position:relative; height:min(56vh,520px); display:flex; align-items:center; justify-content:center; }
     .wp-gallery__main img { max-height:100%; max-width:100%; border-radius:12px; box-shadow:0 12px 40px rgba(0,0,0,.5); user-select:none; -webkit-user-drag:none; }
-    .wp-gallery__thumbs { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; }
+    .wp-nav { position:absolute; top:50%; transform:translateY(-50%); width:40px; height:40px; border-radius:50%; border:none; background:rgba(255,255,255,.14); color:white; font-size:26px; line-height:1; cursor:pointer; display:flex; align-items:center; justify-content:center; backdrop-filter:blur(4px); }
+    .wp-nav:hover { background:rgba(255,255,255,.26); }
+    .wp-nav--prev { left:0; } .wp-nav--next { right:0; }
+    .wp-nav[hidden] { display:none; }
+    .wp-gallery__pos { position:absolute; bottom:8px; left:50%; transform:translateX(-50%); font-size:11px; color:rgba(255,255,255,.75); background:rgba(0,0,0,.45); padding:3px 9px; border-radius:20px; letter-spacing:.04em; }
+    .wp-gallery__thumbs { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; max-width:100%; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
     .wp-gallery__thumbs button { flex:0 0 auto; width:54px; height:72px; border-radius:6px; overflow:hidden; border:2px solid transparent; padding:0; cursor:pointer; background:#333; opacity:.65; transition:opacity .15s, border-color .15s; }
     .wp-gallery__thumbs button.active { border-color:var(--gold-light); opacity:1; }
     .wp-gallery__thumbs img { width:100%; height:100%; object-fit:cover; }
     .wp-gallery__note { color:rgba(255,255,255,.45); font-size:11px; text-align:center; letter-spacing:.04em; }
     .wp-buy { padding:34px 30px 30px; }
-    .wp-buy h2 { font-family:var(--font-display); font-size:34px; font-weight:400; line-height:1.15; margin:6px 0 10px; padding-right:30px; }
+    .wp-buy h2 { overflow-wrap:anywhere; font-family:var(--font-display); font-size:clamp(26px,4vw,34px); font-weight:400; line-height:1.15; margin:6px 0 10px; padding-right:30px; }
     .wp-buy__desc { font-size:14px; color:var(--text-muted); line-height:1.7; margin-bottom:16px; white-space:pre-line; }
     .wp-buy__price { display:flex; align-items:baseline; gap:10px; margin-bottom:22px; }
     .wp-buy__price .wp-price__now { font-size:30px; }
@@ -58,7 +64,7 @@
     .wp-result { padding:40px 34px 34px; text-align:center; }
     .wp-result h2 { font-family:var(--font-display); font-size:34px; font-weight:400; margin:14px 0 8px; }
     .wp-result > p { color:var(--text-muted); line-height:1.7; max-width:520px; margin:0 auto 22px; }
-    .wp-dl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(120px,1fr)); gap:14px; margin:24px 0 8px; text-align:left; }
+    .wp-dl-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(120px,100%),1fr)); gap:14px; margin:24px 0 8px; text-align:left; }
     .wp-dl { background:white; border:1px solid var(--border); border-radius:var(--r-md); overflow:hidden; display:flex; flex-direction:column; }
     .wp-dl img { width:100%; aspect-ratio:3/4; object-fit:cover; background:#222; }
     .wp-dl a { font-size:11px; font-weight:600; letter-spacing:.08em; text-transform:uppercase; color:var(--green); padding:9px 10px; display:flex; align-items:center; justify-content:center; gap:6px; border-top:1px solid var(--border); }
@@ -118,7 +124,12 @@
     <button class="sf-modal__close" data-close aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
     <div class="wp-detail">
       <div class="wp-gallery">
-        <div class="wp-gallery__main"><img id="galleryMain" alt="" draggable="false" oncontextmenu="return false"/></div>
+        <div class="wp-gallery__main">
+          <img id="galleryMain" alt="" draggable="false" oncontextmenu="return false"/>
+          <button type="button" class="wp-nav wp-nav--prev" id="galPrev" aria-label="Previous wallpaper">‹</button>
+          <button type="button" class="wp-nav wp-nav--next" id="galNext" aria-label="Next wallpaper">›</button>
+          <span class="wp-gallery__pos" id="galPos"></span>
+        </div>
         <div class="wp-gallery__thumbs" id="galleryThumbs"></div>
         <div class="wp-gallery__note">Previews are low resolution. You'll receive the full-quality files.</div>
       </div>
@@ -189,6 +200,25 @@ const store = {
 function refreshMine() { document.getElementById('mineBtn').classList.toggle('show', store.all().length > 0); }
 refreshMine();
 
+// ── Gallery navigation: arrows, keyboard, swipe ──
+document.getElementById('galPrev').addEventListener('click', () => showImage(galIndex - 1));
+document.getElementById('galNext').addEventListener('click', () => showImage(galIndex + 1));
+document.addEventListener('keydown', e => {
+  if (!document.getElementById('packModal').classList.contains('open') || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) return;
+  if (e.key === 'ArrowLeft') showImage(galIndex - 1);
+  if (e.key === 'ArrowRight') showImage(galIndex + 1);
+});
+(() => {
+  let x0 = null;
+  const el = document.querySelector('.wp-gallery__main');
+  el.addEventListener('touchstart', e => { x0 = e.touches[0].clientX; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    if (x0 == null) return;
+    const dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 40) showImage(galIndex + (dx < 0 ? 1 : -1));
+  });
+})();
+
 // ── Modals ───────────────────────────────────────────────────────────────────
 function openModal(id) { document.getElementById(id).classList.add('open'); document.body.style.overflow = 'hidden'; }
 function closeModal(id) {
@@ -234,9 +264,18 @@ async function loadPacks() {
   }
 }
 
+let galIndex = 0;
 function showImage(i) {
+  const n = current.images.length;
+  galIndex = (i + n) % n;
+  i = galIndex;
   document.getElementById('galleryMain').src = current.images[i].preview_url;
-  document.querySelectorAll('#galleryThumbs button').forEach((b, j) => b.classList.toggle('active', i === j));
+  document.getElementById('galPrev').hidden = document.getElementById('galNext').hidden = n < 2;
+  document.getElementById('galPos').textContent = n > 1 ? `${i + 1} / ${n}` : '';
+  document.querySelectorAll('#galleryThumbs button').forEach((b, j) => {
+    b.classList.toggle('active', i === j);
+    if (i === j) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  });
 }
 
 function openPack(p) {

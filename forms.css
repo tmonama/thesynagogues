@@ -57,3 +57,8 @@
   .sf-modal { padding:0; align-items:flex-end; }
   .sf-modal__box { border-radius:var(--r-xl) var(--r-xl) 0 0; max-height:92vh; }
 }
+
+/* Grid children may shrink below their content width (prevents sideways overflow on phones) */
+.sf-row > *, .sf-field input, .sf-field select, .sf-field textarea { min-width:0; }
+.nb-forms__grid > *, .nb-material__list > *, .wb-intro__grid > *, .wb-signup__grid > * { min-width:0; }
+.sf-card h2, .nb-item__title, .wp-card__name { overflow-wrap:anywhere; }
