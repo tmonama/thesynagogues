@@ -196,9 +196,35 @@ const store = {
       localStorage.setItem('tsj_wallpaper_orders', JSON.stringify(list.slice(0, 20)));
     } catch {}
   },
+  remove(ref) {
+    try { localStorage.setItem('tsj_wallpaper_orders', JSON.stringify(store.all().filter(x => x.ref !== ref))); } catch {}
+    refreshMine();
+  },
+  update(ref, patch) {
+    try { localStorage.setItem('tsj_wallpaper_orders', JSON.stringify(store.all().map(x => x.ref === ref ? { ...x, ...patch } : x))); } catch {}
+  },
 };
+// PayFast confirms within seconds (minutes at most). An order still unpaid after this
+// was abandoned or cancelled on PayFast's page — PayFast doesn't notify us of cancellations.
+const ABANDONED_AFTER_MS = 2 * 60 * 60 * 1000;
 function refreshMine() { document.getElementById('mineBtn').classList.toggle('show', store.all().length > 0); }
 refreshMine();
+
+// Quietly drop saved orders that were never paid, so "My downloads" only appears for real purchases
+async function pruneUnpaid() {
+  for (const o of store.all().filter(x => !x.paid)) {
+    try {
+      const res = await fetch(`${CONFIG.API}/api/wallpapers/orders/${encodeURIComponent(o.ref)}?key=${encodeURIComponent(o.key)}`);
+      if (res.status === 404) { store.remove(o.ref); continue; }
+      if (!res.ok) continue;
+      const d = await res.json();
+      const createdMs = d.created_at ? d.created_at * 1000 : o.at;
+      if (d.status === 'completed') store.update(o.ref, { paid: true, name: d.pack_name });
+      else if (d.status !== 'pending' || Date.now() - createdMs > ABANDONED_AFTER_MS) store.remove(o.ref);
+    } catch {}
+  }
+  refreshMine();
+}
 
 // ── Gallery navigation: arrows, keyboard, swipe ──
 document.getElementById('galPrev').addEventListener('click', () => showImage(galIndex - 1));
@@ -371,11 +397,26 @@ async function showOrder(ref, key, started = Date.now()) {
   stopPolling();
   try {
     const res = await fetch(`${CONFIG.API}/api/wallpapers/orders/${encodeURIComponent(ref)}?key=${encodeURIComponent(key)}`);
-    if (res.status === 404) return renderResult(`<h2>Order not found</h2><p>We couldn't find this order. If you were charged, email <a href="mailto:info@thesynagogues.com" style="color:var(--green)">info@thesynagogues.com</a> with your PayFast receipt.</p>`);
+    if (res.status === 404) {
+      store.remove(ref);
+      return renderResult(`<h2>Order not found</h2><p>We couldn't find this order. If you were charged, email <a href="mailto:info@thesynagogues.com" style="color:var(--green)">info@thesynagogues.com</a> with your PayFast receipt.</p>`);
+    }
     const o = await res.json();
-    if (o.status === 'completed') return renderDownloads(o);
-    if (o.status === 'failed' || o.status === 'cancelled') {
-      return renderResult(`<h2>Payment not completed</h2><p>PayFast reported this payment as ${esc(o.status)}, so you haven't been charged. You're welcome to try again.</p><button class="btn btn--primary" type="button" data-close>Back to wallpapers</button>`);
+    if (o.status === 'completed') { store.update(ref, { paid: true, name: o.pack_name }); return renderDownloads(o); }
+
+    const saved = store.all().find(x => x.ref === ref);
+    const createdMs = o.created_at ? o.created_at * 1000 : saved?.at;
+    const abandoned = o.status === 'pending' && createdMs && Date.now() - createdMs > ABANDONED_AFTER_MS;
+    if (o.status === 'failed' || o.status === 'cancelled' || abandoned) {
+      store.remove(ref);
+      const cancelled = o.status !== 'failed';
+      return renderResult(`
+        <h2>${cancelled ? 'Payment cancelled' : 'Payment unsuccessful'}</h2>
+        <p>${cancelled
+          ? `This purchase of <strong>${esc(o.pack_name)}</strong> was cancelled before payment, so you haven't been charged.`
+          : `PayFast couldn't complete the payment for <strong>${esc(o.pack_name)}</strong>, so you haven't been charged.`}
+          You're welcome to try again whenever you're ready.</p>
+        <button class="btn btn--primary" type="button" data-close>Back to wallpapers</button>`);
     }
     const waited = Date.now() - started;
     if (waited > 75000) {
@@ -387,14 +428,35 @@ async function showOrder(ref, key, started = Date.now()) {
   }
 }
 
-document.getElementById('mineBtn').addEventListener('click', () => {
-  const list = store.all();
+// "My downloads": check each saved order, keep only real purchases (and ones still processing)
+document.getElementById('mineBtn').addEventListener('click', async () => {
+  stopPolling();
   openModal('resultModal');
   document.getElementById('resultBody').dataset.ref = '';
+  renderResult(`<div class="wp-ring"></div><h2>My downloads</h2><p>Checking your purchases…</p>`);
+  const rows = [];
+  for (const o of store.all()) {
+    try {
+      const res = await fetch(`${CONFIG.API}/api/wallpapers/orders/${encodeURIComponent(o.ref)}?key=${encodeURIComponent(o.key)}`);
+      if (res.status === 404) { store.remove(o.ref); continue; }
+      if (!res.ok) { rows.push({ ...o, state: 'unknown' }); continue; }
+      const d = await res.json();
+      const createdMs = d.created_at ? d.created_at * 1000 : o.at;
+      if (d.status === 'completed') { store.update(o.ref, { paid: true, name: d.pack_name }); rows.push({ ...o, name: d.pack_name, state: d.expired ? 'expired' : 'ready' }); }
+      else if (d.status === 'pending' && Date.now() - createdMs <= ABANDONED_AFTER_MS) rows.push({ ...o, state: 'processing' });
+      else store.remove(o.ref);   // cancelled, failed or abandoned — never paid
+    } catch { rows.push({ ...o, state: 'unknown' }); }
+  }
+  refreshMine();
+  if (!rows.length) {
+    return renderResult(`<h2>My downloads</h2><p>You haven't bought any wallpaper packs on this device yet. Cancelled or unpaid orders aren't listed.</p><button class="btn btn--primary" type="button" data-close>Browse wallpapers</button>`);
+  }
+  const label = { ready: '', expired: 'Link expired', processing: 'Confirming payment…', unknown: 'Tap to check' };
   renderResult(`<h2>My downloads</h2><p>Wallpaper packs bought on this device.</p>
     <div style="display:flex;flex-direction:column;gap:10px;text-align:left;max-width:460px;margin:0 auto">
-      ${list.map(o => `<button type="button" class="btn btn--outline-dark" style="justify-content:space-between" data-ref="${esc(o.ref)}" data-key="${esc(o.key)}">
-        <span>${esc(o.name)}</span><span style="opacity:.6">${new Date(o.at).toLocaleDateString('en-ZA')}</span></button>`).join('')}
+      ${rows.map(o => `<button type="button" class="btn btn--outline-dark" style="justify-content:space-between;gap:12px;text-transform:none;letter-spacing:0" data-ref="${esc(o.ref)}" data-key="${esc(o.key)}">
+        <span style="text-align:left">${esc(o.name)}${label[o.state] ? `<br><small style="opacity:.65;font-weight:400">${label[o.state]}</small>` : ''}</span>
+        <span style="opacity:.6;white-space:nowrap">${new Date(o.at).toLocaleDateString('en-ZA')}</span></button>`).join('')}
     </div>`);
   document.querySelectorAll('#resultBody [data-ref]').forEach(b => b.addEventListener('click', () => showOrder(b.dataset.ref, b.dataset.key)));
 });
@@ -402,16 +464,23 @@ document.getElementById('mineBtn').addEventListener('click', () => {
 // ── Return from PayFast ──────────────────────────────────────────────────────
 const qs = new URLSearchParams(location.search);
 if (qs.get('order') && qs.get('key')) {
-  store.add({ ref: qs.get('order'), key: qs.get('key'), name: (store.all().find(x => x.ref === qs.get('order')) || {}).name || 'Wallpaper pack', at: Date.now() });
+  const prev = store.all().find(x => x.ref === qs.get('order')) || {};
+  store.add({ ...prev, ref: qs.get('order'), key: qs.get('key'), name: prev.name || 'Wallpaper pack', at: prev.at || Date.now() });
   refreshMine();
   showOrder(qs.get('order'), qs.get('key'));
 } else if (qs.get('cancelled')) {
+  // Back from PayFast's "Cancel" — tell the API (when we have the order key) and forget the order
+  const ref = qs.get('cancelled');
+  const key = qs.get('key') || (store.all().find(x => x.ref === ref) || {}).key;
+  if (key) fetch(`${CONFIG.API}/api/wallpapers/orders/${encodeURIComponent(ref)}/cancel?key=${encodeURIComponent(key)}`, { method: 'POST' }).catch(() => {});
+  store.remove(ref);
   openModal('resultModal');
   renderResult(`<h2>Payment cancelled</h2><p>No problem — you haven't been charged. Pick a pack whenever you're ready.</p><button class="btn btn--primary" type="button" data-close>Browse wallpapers</button>`);
   history.replaceState({}, '', location.pathname);
 }
 
 loadPacks();
+if (!qs.get('order')) pruneUnpaid();
 </script>
 </body>
 </html>
